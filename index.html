@@ -3,26 +3,60 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>品牌官網 Demo</title>
+    <title>品牌直播大廳</title>
     <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f4f4f9; }
-        .demo-container { text-align: center; padding: 40px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        #liveBtn { background-color: #ff4757; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 8px; cursor: pointer; transition: 0.3s; }
-        #liveBtn:hover { background-color: #ff6b81; }
+        body { font-family: sans-serif; background-color: #f8f9fa; margin: 0; padding: 40px 20px; }
+        .header { text-align: center; margin-bottom: 40px; }
+        
+        /* 卡片網格排版 */
+        .grid-container { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); 
+            gap: 25px; 
+            max-width: 1000px; 
+            margin: 0 auto; 
+        }
+        
+        /* 單一卡片設計 */
+        .card { 
+            background: white; 
+            border-radius: 12px; 
+            overflow: hidden; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+        .card img { width: 100%; height: 160px; object-fit: cover; }
+        .card-body { padding: 15px; }
+        .card-title { font-size: 18px; font-weight: bold; margin: 0 0 10px 0; color: #333; }
+        .play-btn { 
+            display: inline-block; 
+            background: #ff4757; 
+            color: white; 
+            padding: 8px 15px; 
+            border-radius: 6px; 
+            font-size: 14px; 
+            text-decoration: none;
+        }
     </style>
 </head>
 <body>
 
-    <div class="demo-container">
-        <h2>歡迎來到我們的品牌官網</h2>
-        <p>點擊下方按鈕體驗我們的最新直播</p>
-        <button id="liveBtn">觀看直播展示</button>
+    <div class="header">
+        <h1>歡迎來到品牌直播大廳</h1>
+        <p>點擊下方卡片即可進入直播間</p>
+    </div>
+
+    <div class="grid-container" id="liveGrid">
+        <p style="text-align:center; grid-column: 1 / -1;">載入中...</p>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
+        // ⚠️ 貼上你的 Firebase Config (跟 admin 一樣)
         const firebaseConfig = {
 			apiKey: "AIzaSyBN_0M1kEif99um5RzRLrq74aUiqe3XIVM",
 			authDomain: "live-demo-eaba1.firebaseapp.com",
@@ -30,35 +64,41 @@
 			projectId: "live-demo-eaba1",
 			storageBucket: "live-demo-eaba1.firebasestorage.app",
 			messagingSenderId: "725975767283",
-			appId: "1:725975767283:web:45dc0ee37552b042fd7f86",
+				appId: "1:725975767283:web:45dc0ee37552b042fd7f86",
 			measurementId: "G-8D5B3Y9L54"
-		};
+			};
 
-        // 初始化 Firebase
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
-        // 設定按鈕點擊事件
-        document.getElementById('liveBtn').addEventListener('click', async () => {
-            const btn = document.getElementById('liveBtn');
-            btn.innerText = "載入中..."; // 給客戶一點點視覺回饋
-
-            try {
-                // 去 Firebase 抓取 'live_url' 的值
-                const snapshot = await get(ref(db, 'live_url'));
-                if (snapshot.exists()) {
-                    const url = snapshot.val();
-                    // 另開新分頁轉跳到正式站直播間
-                    window.open(url, '_blank');
-                } else {
-                    alert("目前還沒有設定直播連結喔！");
-                }
-            } catch (error) {
-                console.error("讀取資料失敗：", error);
-                alert("發生錯誤，請稍後再試。");
-            } finally {
-                btn.innerText = "觀看直播展示"; // 恢復按鈕文字
+        // 抓取資料並渲染成卡片
+        onValue(ref(db, 'live_rooms'), (snapshot) => {
+            const grid = document.getElementById('liveGrid');
+            grid.innerHTML = ''; 
+            
+            if (!snapshot.exists()) {
+                grid.innerHTML = '<p style="text-align:center; grid-column: 1 / -1;">目前尚無直播節目，請稍後再來！</p>';
+                return;
             }
+
+            snapshot.forEach((childSnapshot) => {
+                const data = childSnapshot.val();
+                
+                // 建立卡片元素
+                const card = document.createElement('div');
+                card.className = 'card';
+                // 點擊整張卡片就轉跳
+                card.onclick = () => window.open(data.link, '_blank'); 
+                
+                card.innerHTML = `
+                    <img src="${data.cover}" alt="直播封面">
+                    <div class="card-body">
+                        <h3 class="card-title">${data.title}</h3>
+                        <span class="play-btn">▶ 進入直播</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
         });
     </script>
 

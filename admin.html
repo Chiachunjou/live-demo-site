@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>直播系統後台管理</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f4f9; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .tabs { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
+        .tab-btn { padding: 10px 20px; cursor: pointer; border: none; background: none; font-size: 16px; font-weight: bold; color: #888; }
+        .tab-btn.active { color: #007bff; border-bottom: 3px solid #007bff; margin-bottom: -2px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* 表單樣式 */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button.btn-primary { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+        
+        /* 列表樣式 */
+        .room-item { display: flex; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        .room-item img { width: 80px; height: 45px; object-fit: cover; margin-right: 15px; border-radius: 4px; }
+        .room-info { flex-grow: 1; }
+        .room-actions button { margin-left: 5px; padding: 5px 10px; cursor: pointer; border: none; border-radius: 4px; }
+        .btn-edit { background: #ffc107; }
+        .btn-delete { background: #dc3545; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>直播系統後台</h2>
+    
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('create')">建立/編輯直播間</button>
+        <button class="tab-btn" onclick="switchTab('manage')">管理直播間</button>
+    </div>
+
+    <div id="create" class="tab-content active">
+        <form id="roomForm">
+            <div class="form-group">
+                <label>直播間標題</label>
+                <input type="text" id="title" required placeholder="例如：春季新品發表會">
+            </div>
+            <div class="form-group">
+                <label>封面照片連結 (URL)</label>
+                <input type="url" id="cover" required placeholder="貼上圖片網址 (JPG/PNG)">
+            </div>
+            <div class="form-group">
+                <label>正式網站轉跳連結 (URL)</label>
+                <input type="url" id="link" required placeholder="貼上你要轉跳的直播網址">
+            </div>
+            <button type="submit" id="submitBtn" class="btn-primary">新增直播間</button>
+            <button type="button" id="cancelEditBtn" style="display:none; margin-left:10px;">取消編輯</button>
+        </form>
+    </div>
+
+    <div id="manage" class="tab-content">
+        <div id="roomList">
+            </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getDatabase, ref, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+    // ⚠️ 貼上你的 Firebase Config
+    const firebaseConfig = {
+		apiKey: "AIzaSyBN_0M1kEif99um5RzRLrq74aUiqe3XIVM",
+		authDomain: "live-demo-eaba1.firebaseapp.com",
+		databaseURL: "https://live-demo-eaba1-default-rtdb.asia-southeast1.firebasedatabase.app",
+		projectId: "live-demo-eaba1",
+		storageBucket: "live-demo-eaba1.firebasestorage.app",
+		messagingSenderId: "725975767283",
+		appId: "1:725975767283:web:45dc0ee37552b042fd7f86",
+		measurementId: "G-8D5B3Y9L54"
+		};
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    let editingId = null; // 用來記錄目前正在編輯的 ID
+
+    // 切換頁籤邏輯
+    window.switchTab = function(tabId) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    // 表單送出 (新增或更新)
+    document.getElementById('roomForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('title').value;
+        const cover = document.getElementById('cover').value;
+        const link = document.getElementById('link').value;
+        const dbRef = ref(db, 'live_rooms');
+
+        if (editingId) {
+            // 更新模式
+            update(ref(db, 'live_rooms/' + editingId), { title, cover, link });
+            alert('更新成功！');
+            resetForm();
+            switchTab('manage');
+        } else {
+            // 新增模式
+            push(dbRef, { title, cover, link });
+            alert('新增成功！');
+            resetForm();
+        }
+    });
+
+    // 監聽資料庫變化並渲染列表
+    onValue(ref(db, 'live_rooms'), (snapshot) => {
+        const listDiv = document.getElementById('roomList');
+        listDiv.innerHTML = ''; // 清空重新渲染
+        
+        if (!snapshot.exists()) {
+            listDiv.innerHTML = '<p>目前沒有任何直播間。</p>';
+            return;
+        }
+
+        snapshot.forEach((childSnapshot) => {
+            const id = childSnapshot.key;
+            const data = childSnapshot.val();
+            
+            const item = document.createElement('div');
+            item.className = 'room-item';
+            item.innerHTML = `
+                <img src="${data.cover}" alt="cover">
+                <div class="room-info">
+                    <strong>${data.title}</strong>
+                </div>
+                <div class="room-actions">
+                    <button class="btn-edit" onclick="editRoom('${id}', '${data.title}', '${data.cover}', '${data.link}')">編輯</button>
+                    <button class="btn-delete" onclick="deleteRoom('${id}')">刪除</button>
+                </div>
+            `;
+            listDiv.appendChild(item);
+        });
+    });
+
+    // 編輯功能：把資料塞回表單並切換頁籤
+    window.editRoom = function(id, title, cover, link) {
+        editingId = id;
+        document.getElementById('title').value = title;
+        document.getElementById('cover').value = cover;
+        document.getElementById('link').value = link;
+        
+        document.getElementById('submitBtn').innerText = '儲存修改';
+        document.getElementById('cancelEditBtn').style.display = 'inline-block';
+        switchTab('create');
+    }
+
+    // 取消編輯
+    document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+
+    function resetForm() {
+        editingId = null;
+        document.getElementById('roomForm').reset();
+        document.getElementById('submitBtn').innerText = '新增直播間';
+        document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    // 刪除功能
+    window.deleteRoom = function(id) {
+        if(confirm('確定要刪除這個直播間嗎？')) {
+            remove(ref(db, 'live_rooms/' + id));
+        }
+    }
+</script>
+</body>
+</html>
