@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>品牌官網 Demo</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f4f4f9; }
+        .demo-container { text-align: center; padding: 40px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        #liveBtn { background-color: #ff4757; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+        #liveBtn:hover { background-color: #ff6b81; }
+    </style>
+</head>
+<body>
+
+    <div class="demo-container">
+        <h2>歡迎來到我們的品牌官網</h2>
+        <p>點擊下方按鈕體驗我們的最新直播</p>
+        <button id="liveBtn">觀看直播展示</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+        const firebaseConfig = {
+			apiKey: "AIzaSyBN_0M1kEif99um5RzRLrq74aUiqe3XIVM",
+			authDomain: "live-demo-eaba1.firebaseapp.com",
+			databaseURL: "https://live-demo-eaba1-default-rtdb.asia-southeast1.firebasedatabase.app",
+			projectId: "live-demo-eaba1",
+			storageBucket: "live-demo-eaba1.firebasestorage.app",
+			messagingSenderId: "725975767283",
+			appId: "1:725975767283:web:45dc0ee37552b042fd7f86",
+			measurementId: "G-8D5B3Y9L54"
+		};
+
+        // 初始化 Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 設定按鈕點擊事件
+        document.getElementById('liveBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('liveBtn');
+            btn.innerText = "載入中..."; // 給客戶一點點視覺回饋
+
+            try {
+                // 去 Firebase 抓取 'live_url' 的值
+                const snapshot = await get(ref(db, 'live_url'));
+                if (snapshot.exists()) {
+                    const url = snapshot.val();
+                    // 另開新分頁轉跳到正式站直播間
+                    window.open(url, '_blank');
+                } else {
+                    alert("目前還沒有設定直播連結喔！");
+                }
+            } catch (error) {
+                console.error("讀取資料失敗：", error);
+                alert("發生錯誤，請稍後再試。");
+            } finally {
+                btn.innerText = "觀看直播展示"; // 恢復按鈕文字
+            }
+        });
+    </script>
+
+</body>
+</html>
